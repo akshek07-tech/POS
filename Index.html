@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <!-- PWA / MOBILE APP TAGS -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="apple-touch-icon" href="https://placehold.co/192x192/2563eb/ffffff?text=POS">
+    
+    <title>Shanthala POS</title>
+    <style>
+        /* --- ZERO DEPENDENCY CSS --- */
+        :root {
+            --primary: #2563eb; --success: #16a34a; --danger: #dc2626;
+            --light: #f3f4f6; --dark: #1f2937; --white: #ffffff; --border: #e5e7eb;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--light); color: var(--dark); padding: 10px; padding-bottom: 80px; }
+        
+        /* Header */
+        .header { background: var(--white); padding: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .title { font-size: 1.2rem; font-weight: 800; color: var(--dark); }
+        .subtitle { font-size: 0.8rem; color: #6b7280; }
+        
+        /* Tabs */
+        .tabs { display: flex; gap: 8px; margin-bottom: 15px; background: #e5e7eb; padding: 4px; border-radius: 10px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: transparent; border-radius: 8px; font-weight: 600; color: #6b7280; cursor: pointer; transition: all 0.2s; }
+        .tab-btn.active { background: var(--white); color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* Grid */
+        .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        @media (min-width: 600px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+        
+        /* Product Card */
+        .product-card { background: var(--white); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; position: relative; transition: transform 0.1s; }
+        .product-card:active { transform: scale(0.95); background: #f9fafb; border-color: var(--primary); }
+        .product-card.disabled { opacity: 0.5; background: #f3f4f6; pointer-events: none; }
+        .badge { position: absolute; top: 5px; right: 5px; background: var(--danger); color: white; font-size: 0.75rem; min-width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-weight: bold; z-index: 10; }
+        .img-box { width: 100%; height: 90px; background: #f8fafc; border-radius: 8px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; overflow: hidden; }
+        .img-box img { width: 100%; height: 100%; object-fit: contain; }
+        .p-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .p-price { color: var(--success); font-weight: 800; font-size: 1rem; }
+        .p-stock { font-size: 0.7rem; color: #9ca3af; margin-top: 2px; }
+
+        /* Buttons & Inputs */
+        input, select { padding: 12px; border: 1px solid var(--border); border-radius: 8px; width: 100%; font-size: 1rem; background: #fff; outline: none; }
+        .btn { padding: 12px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; color: white; font-size: 1rem; width: 100%; }
+        .btn:active { opacity: 0.8; }
+        .btn-primary { background: var(--primary); }
+        .btn-success { background: var(--success); }
+        .btn-danger { background: var(--danger); }
+        .btn-sm { padding: 6px 12px; font-size: 0.85rem; width: auto; }
+
+        /* List Items */
+        .list-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f3f4f6; }
+        
+        /* Cart Bar */
+        .cart-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--white); padding: 15px; border-top: 1px solid var(--border); box-shadow: 0 -4px 12px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+        
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: flex-end; z-index: 1000; }
+        .modal-content { background: white; padding: 20px; border-radius: 20px 20px 0 0; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+        @media(min-width: 600px) { .modal-overlay { align-items: center; } .modal-content { border-radius: 12px; width: 90%; } }
+
+        /* Print */
+        @media print {
+            body * { visibility: hidden; }
+            #bill-print-area, #bill-print-area * { visibility: visible; }
+            #bill-print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 0; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    <script>
+        // --- CONFIG ---
+        const CONFIG = {
+            shopName: "Shanthala Provision Store",
+            address: "8/95 MG Road, Hosur",
+            currency: "₹",
+            keys: { products: "pos_v2_prods", categories: "pos_v2_cats" },
+            defaultCats: ['Snacks', 'Drinks', 'Staples', 'Spices', 'Dairy', 'Cleaning', 'Pani Puri']
+        };
+
+        let state = { view: 'billing', products: [], categories: [], cart: [], modal: null, editItem: null, tempImg: null };
+
+        // --- INIT ---
+        function init() {
+            try {
+                const p = localStorage.getItem(CONFIG.keys.products);
+                const c = localStorage.getItem(CONFIG.keys.categories);
+                state.products = p ? JSON.parse(p) : [];
+                state.categories = c ? JSON.parse(c) : [...CONFIG.defaultCats];
+            } catch(e) { state.products=[]; state.categories=[...CONFIG.defaultCats]; }
+            render();
+        }
+        function save() {
+            localStorage.setItem(CONFIG.keys.products, JSON.stringify(state.products));
+            localStorage.setItem(CONFIG.keys.categories, JSON.stringify(state.categories));
+            render();
+        }
+
+        // --- LOGIC ---
+        function setView(v) { state.view = v; render(); }
+        
+        function addCategory() {
+            const name = document.getElementById('cat-input').value.trim();
+            if(name && !state.categories.includes(name)) { state.categories.push(name); save(); }
+            else if (state.categories.includes(name)) alert('Category exists');
+        }
+        function delCategory(idx) {
+            const name = state.categories[idx];
+            if(state.products.some(p=>p.category===name)) return alert('Category in use!');
+            if(confirm('Delete '+name+'?')) { state.categories.splice(idx,1); save(); }
+        }
+
+        function openProductModal(id=null) {
+            if(id) { state.editItem = state.products.find(p=>p.id===id); state.tempImg = state.editItem.image; }
+            else { 
+                if(state.categories.length === 0) return alert("Add a category first!");
+                state.editItem = null; state.tempImg = null; 
+            }
+            state.modal = 'product'; render();
+        }
+        function handleProduct(e) {
+            e.preventDefault();
+            const f = e.target;
+            const p = {
+                id: state.editItem ? state.editItem.id : Date.now().toString(),
+                name: f.name.value, category: f.category.value,
+                price: parseFloat(f.price.value), stock: parseInt(f.stock.value),
+                image: state.tempImg
+            };
+            if(state.editItem) { const idx = state.products.findIndex(x=>x.id===p.id); state.products[idx] = p; } 
+            else { state.products.push(p); }
+            state.modal = null; save();
+        }
+        function delProduct(id) { if(confirm('Delete?')) { state.products = state.products.filter(p=>p.id!==id); save(); } }
+        function handleImg(inp) {
+            if(inp.files[0]) {
+                const r = new FileReader();
+                r.onload = e => { state.tempImg = e.target.result; document.getElementById('preview').src = state.tempImg; };
+                r.readAsDataURL(inp.files[0]);
+            }
+        }
+
+        function addToCart(id) {
+            const p = state.products.find(x=>x.id===id);
+            if(!p || p.stock<=0) return;
+            const item = state.cart.find(x=>x.id===id);
+            if(item) { if(item.quantity < p.stock) item.quantity++; else alert('Max stock!'); }
+            else state.cart.push({...p, quantity:1});
+            render();
+        }
+        function modCart(id, d) {
+            const idx = state.cart.findIndex(x=>x.id===id);
+            if(idx===-1) return;
+            const item = state.cart[idx];
+            const p = state.products.find(x=>x.id===id);
+            const n = item.quantity + d;
+            if(n<=0) state.cart.splice(idx,1);
+            else if(n<=p.stock) item.quantity = n;
+            render();
+        }
+        function checkout() {
+            state.cart.forEach(i => { const p = state.products.find(x=>x.id===i.id); if(p) p.stock -= i.quantity; });
+            save(); state.modal = 'bill'; render();
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            const total = state.cart.reduce((s,i)=>s+(i.price*i.quantity),0);
+            
+            let html = `
+                <div class="header">
+                    <div><div class="title">${CONFIG.shopName}</div><div class="subtitle">${CONFIG.address}</div></div>
+                    <div style="font-size:1.5rem">🧾</div>
+                </div>
+                <div class="tabs">
+                    <button class="tab-btn ${state.view==='billing'?'active':''}" onclick="setView('billing')">Billing</button>
+                    <button class="tab-btn ${state.view==='inventory'?'active':''}" onclick="setView('inventory')">Inventory</button>
+                    <button class="tab-btn ${state.view==='categories'?'active':''}" onclick="setView('categories')">Categories</button>
+                </div>
+            `;
+
+            if(state.view === 'categories') {
+                html += `<div class="card" style="background:white;padding:15px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+                    <h3 style="margin-bottom:10px;font-weight:bold;">Manage Categories</h3>
+                    <div style="display:flex;gap:10px;margin-bottom:15px;">
+                        <input id="cat-input" placeholder="New Category Name">
+                        <button class="btn btn-success" style="width:auto" onclick="addCategory()">Add</button>
+                    </div>
+                    ${state.categories.map((c,i) => `<div class="list-item"><b>${c}</b><button class="btn btn-danger btn-sm" onclick="delCategory(${i})">Delete</button></div>`).join('')}
+                </div>`;
+            } else if(state.view === 'inventory') {
+                html += `<div class="card" style="background:white;padding:15px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.1);">
+                    <div style="display:flex;gap:10px;margin-bottom:15px;justify-content:space-between">
+                        <h3 style="font-weight:bold;">Inventory</h3>
+                        <button class="btn btn-success" style="width:auto" onclick="openProductModal()">+ Add</button>
+                    </div>
+                    <div style="max-height:60vh;overflow-y:auto">
+                        ${state.products.map(p => `
+                            <div class="list-item">
+                                <div style="display:flex;align-items:center;gap:10px">
+                                    <div style="width:40px;height:40px;background:#eee;border-radius:4px;overflow:hidden"><img src="${p.image||''}" style="width:100%;height:100%;object-fit:cover"></div>
+                                    <div><div style="font-weight:bold">${p.name}</div><div style="font-size:0.8rem;color:gray">${p.category}</div></div>
+                                </div>
+                                <div style="text-align:right"><div style="font-weight:bold;color:green">${CONFIG.currency}${p.price}</div><div style="font-size:0.8rem">Qt: ${p.stock}</div></div>
+                                <div><button class="btn btn-primary btn-sm" onclick="openProductModal('${p.id}')">Edit</button> <button class="btn btn-danger btn-sm" onclick="delProduct('${p.id}')">X</button></div>
+                            </div>
+                        `).join('')}
+                        ${state.products.length===0?'<div style="text-align:center;padding:20px;color:#999">No items</div>':''}
+                    </div>
+                </div>`;
+            } else {
+                html += `<div style="padding-bottom:100px">`;
+                const grouped = {};
+                state.categories.forEach(c=>grouped[c]=[]);
+                state.products.forEach(p=>{ if(grouped[p.category]) grouped[p.category].push(p); else { if(!grouped['Other']) grouped['Other']=[]; grouped['Other'].push(p); } });
+
+                for(const cat in grouped) {
+                    if(grouped[cat].length===0) continue;
+                    html += `<h3 style="margin:15px 0 5px;color:#4b5563;font-weight:bold">${cat}</h3><div class="grid">`;
+                    html += grouped[cat].map(p => {
+                        const inCart = state.cart.find(i=>i.id===p.id);
+                        return `
+                            <div class="product-card ${p.stock<=0?'disabled':''}" onclick="addToCart('${p.id}')">
+                                ${inCart ? `<div class="badge">${inCart.quantity}</div>` : ''}
+                                <div class="img-box">${p.image?`<img src="${p.image}">`:'📦'}</div>
+                                <div class="p-name">${p.name}</div>
+                                <div class="p-price">${CONFIG.currency}${p.price}</div>
+                                <div class="p-stock">${p.stock<=0?'Out of Stock':p.stock+' left'}</div>
+                            </div>
+                        `;
+                    }).join('');
+                    html += `</div>`;
+                }
+                html += `</div>`;
+                if(state.cart.length > 0) {
+                    html += `<div class="cart-bar">
+                        <div><div style="font-size:0.8rem;color:gray">${state.cart.length} Items</div><div style="font-weight:bold;font-size:1.2rem;color:var(--primary)">${CONFIG.currency}${total.toFixed(2)}</div></div>
+                        <button class="btn btn-danger" style="width:auto;padding:10px 30px" onclick="checkout()">PAY</button>
+                    </div>`;
+                }
+            }
+
+            if(state.modal === 'product') {
+                const p = state.editItem || {};
+                html += `<div class="modal-overlay"><div class="modal-content"><h2 style="margin-bottom:15px;font-weight:bold">${p.id?'Edit':'Add'} Product</h2><form onsubmit="handleProduct(event)">
+                    <div style="margin-bottom:10px"><label>Name</label><input name="name" required value="${p.name||''}"></div>
+                    <div style="margin-bottom:10px"><label>Category</label><select name="category">${state.categories.map(c=>`<option ${p.category===c?'selected':''}>${c}</option>`).join('')}</select></div>
+                    <div style="display:flex;gap:10px;margin-bottom:10px"><div style="flex:1"><label>Price</label><input type="number" name="price" step="0.01" required value="${p.price||''}"></div><div style="flex:1"><label>Stock</label><input type="number" name="stock" required value="${p.stock||''}"></div></div>
+                    <div style="margin-bottom:15px"><label>Image</label><input type="file" accept="image/*" onchange="handleImg(this)"><img id="preview" src="${state.tempImg||''}" style="height:50px;margin-top:5px"></div>
+                    <div style="display:flex;gap:10px"><button type="button" class="btn" style="background:#ccc;color:black" onclick="state.modal=null;render()">Cancel</button><button type="submit" class="btn btn-success">Save</button></div>
+                </form></div></div>`;
+            }
+            if(state.modal === 'bill') {
+                html += `<div class="modal-overlay"><div class="modal-content"><div id="bill-print-area" style="text-align:center;font-family:monospace">
+                    <h2 style="font-weight:bold;font-size:1.2rem">${CONFIG.shopName}</h2><p>${CONFIG.address}</p><hr style="margin:10px 0;border:0;border-top:1px dashed #000">
+                    <table style="width:100%;text-align:left;font-size:0.9rem">${state.cart.map(i=>`<tr><td colspan="2">${i.name}</td></tr><tr><td>${i.quantity} x ${i.price}</td><td style="text-align:right">${(i.quantity*i.price).toFixed(2)}</td></tr>`).join('')}</table>
+                    <hr style="margin:10px 0;border:0;border-top:1px solid #000">
+                    <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:1.1rem"><span>TOTAL</span><span>${CONFIG.currency}${total.toFixed(2)}</span></div>
+                    <p style="margin-top:15px;font-size:0.8rem">Thank You!</p>
+                </div><div class="no-print" style="margin-top:20px;display:flex;gap:10px"><button class="btn btn-primary" onclick="window.print()">Print</button><button class="btn btn-danger" onclick="state.cart=[];state.modal=null;render()">Close</button></div></div></div>`;
+            }
+            app.innerHTML = html;
+        }
+        window.onload = init;
+    </script>
+</body>
+</html>
+
+
